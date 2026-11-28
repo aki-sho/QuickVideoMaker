@@ -1,360 +1,371 @@
 <!doctype html>
-<html lang="ja">
+<html lang="ja" data-theme="blue-yellow">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="color-scheme" content="light" />
+    <meta name="color-scheme" content="dark light" />
     <title>QuickVideoMaker</title>
   </head>
   <body>
-    <main class="app-shell">
-      <header class="hero">
-        <div class="brand-mark" aria-hidden="true">
-          <span class="brand-play"></span>
-        </div>
-        <div>
+    <div class="app-shell">
+      <header class="app-header">
+        <div class="app-brand">
+          <img src="./assets/app-icon.svg" alt="" width="32" height="32" />
           <h1>QuickVideoMaker</h1>
-          <p>音楽と1枚の画像から、シンプルなMP4動画を作成します。</p>
+        </div>
+        <div class="workspace-switch" role="group" aria-label="作業の種類">
+          <button type="button" data-workspace-mode="edit" aria-controls="editWorkspace" aria-pressed="true">動画編集</button>
+          <button type="button" data-workspace-mode="create" aria-controls="createWorkspace" aria-pressed="false">動画作成</button>
+        </div>
+        <div class="app-actions">
+          <button id="themeToggle" class="theme-toggle" type="button" aria-pressed="false">
+            <span class="theme-icon" aria-hidden="true"></span>白ベース
+          </button>
+          <button id="trimAndSave" class="primary" type="button" disabled>
+            <span class="button-icon" aria-hidden="true">↓</span>MP4で保存
+          </button>
+          <button id="createVideo" class="primary" type="button" disabled hidden>
+            <span class="button-icon" aria-hidden="true">▶</span>動画を作成
+          </button>
         </div>
       </header>
 
-      <section class="card" aria-labelledby="files-heading">
-        <h2 id="files-heading">素材と保存先</h2>
-        <div class="file-row">
-          <div class="file-copy">
-            <label for="musicPath">音楽ファイル</label>
-            <input id="musicPath" type="text" readonly placeholder="MP3、WAVなどを選択" />
+      <main class="app-workspace">
+        <section id="editWorkspace" class="workspace-grid edit-workspace" aria-labelledby="edit-heading">
+          <div class="workspace-controls">
+            <h2 id="edit-heading" class="workspace-title">動画を編集</h2>
+            <div class="panel source-card">
+              <span class="file-icon" aria-hidden="true"><span>▶</span></span>
+              <div class="source-copy">
+                <p id="previewFileName" class="source-name">動画を選択</p>
+                <p id="videoDimensions" class="source-meta" hidden></p>
+              </div>
+              <button id="selectVideo" class="secondary" type="button">動画を開く</button>
+            </div>
+
+            <div id="previewSection" class="edit-controls" hidden>
+              <section class="panel control-panel" aria-labelledby="edit-trim-heading">
+                <div class="panel-heading">
+                  <h3 id="edit-trim-heading">カット</h3>
+                  <output id="trimmedDuration" class="cut-duration" for="trimStart trimEnd" aria-label="カット後の長さ">0.0秒</output>
+                </div>
+                <div id="trimTrack" class="trim-track">
+                  <div class="trim-track-selection" aria-hidden="true"></div>
+                  <input id="trimStartRange" type="range" min="0" max="1" step="any" value="0" aria-label="残す範囲の開始" />
+                  <input id="trimEndRange" type="range" min="0" max="1" step="any" value="1" aria-label="残す範囲の終了" />
+                </div>
+                <div class="trim-inputs">
+                  <div class="time-field">
+                    <label for="trimStart">開始（秒）</label>
+                    <input id="trimStart" type="number" min="0" step="0.1" value="0" />
+                    <button id="setTrimStart" class="text-button" type="button">現在位置を設定</button>
+                  </div>
+                  <div class="time-field">
+                    <label for="trimEnd">終了（秒）</label>
+                    <input id="trimEnd" type="number" min="0" step="0.1" value="0" />
+                    <button id="setTrimEnd" class="text-button" type="button">現在位置を設定</button>
+                  </div>
+                </div>
+              </section>
+
+              <div class="panel control-panel">
+                <fieldset class="ratio-selector">
+                  <legend>出力比率</legend>
+                  <label class="ratio-option">
+                    <input type="radio" name="outputAspect" value="16:9" checked />
+                    <span class="ratio-frame landscape-frame" aria-hidden="true"></span>
+                    <span><strong>16:9</strong><small>横型</small></span>
+                  </label>
+                  <label class="ratio-option">
+                    <input type="radio" name="outputAspect" value="9:16" />
+                    <span class="ratio-frame portrait-frame" aria-hidden="true"></span>
+                    <span><strong>9:16</strong><small>縦型</small></span>
+                  </label>
+                </fieldset>
+              </div>
+
+              <details class="panel advanced-panel">
+                <summary>その他の編集</summary>
+                <div class="advanced-body">
+                  <section class="edit-section" aria-labelledby="edit-content-heading">
+                    <div class="edit-section-heading">
+                      <div><h4 id="edit-content-heading">中身の画像表示</h4><p>全体を残すか、枠いっぱいに拡大します。</p></div>
+                    </div>
+                  <fieldset class="content-selector">
+                    <legend>表示方法を選択</legend>
+                    <label class="content-option">
+                      <input type="radio" name="contentMode" value="contain" checked />
+                      <span class="content-preview contain-preview" aria-hidden="true"><i></i></span>
+                      <span><strong>全体を表示</strong><small>画像全体を残し、余白を追加</small></span>
+                    </label>
+                    <label class="content-option">
+                      <input type="radio" name="contentMode" value="cover" />
+                      <span class="content-preview cover-preview" aria-hidden="true"><i></i></span>
+                      <span><strong>枠いっぱい</strong><small>中央を拡大し、はみ出す部分をカット</small></span>
+                    </label>
+                  </fieldset>
+                  <p class="ratio-note">どちらも元画像の縦横比は崩しません。9:16で小さく見える場合は「枠いっぱい」を選択してください。</p>
+                  </section>
+                  <section class="edit-section overlay-panel" aria-labelledby="edit-overlay-heading">
+                    <div class="overlay-heading">
+                      <div>
+                        <h4 id="edit-overlay-heading">画像を重ねる（任意）</h4>
+                        <small>プレビュー後から追加して、もう一度確認できます。</small>
+                      </div>
+                    </div>
+                    <div class="overlay-file-row">
+                      <input id="overlayImagePath" aria-label="重ねる画像" type="text" readonly placeholder="重ねる画像を選択してください" />
+                      <button id="selectOverlayImage" class="secondary" type="button">画像を選択</button>
+                      <button id="clearOverlayImage" class="overlay-clear" type="button">解除</button>
+                    </div>
+                    <div class="overlay-options">
+                      <label>
+                        サイズ
+                        <select id="overlayScale">
+                          <option value="small">小（20%）</option>
+                          <option value="medium" selected>中（35%）</option>
+                          <option value="large">大（50%）</option>
+                          <option value="full">全面（100%）</option>
+                        </select>
+                      </label>
+                      <label>
+                        位置
+                        <select id="overlayPosition">
+                          <option value="top-left">左上</option>
+                          <option value="top-right">右上</option>
+                          <option value="center">中央</option>
+                          <option value="bottom-left">左下</option>
+                          <option value="bottom-right" selected>右下</option>
+                        </select>
+                      </label>
+                      <label>
+                        元動画の隠し方
+                        <select id="overlayBackground">
+                          <option value="original" selected>元動画を残す</option>
+                          <option value="white">白で隠す</option>
+                          <option value="black">黒で隠す</option>
+                        </select>
+                      </label>
+                    </div>
+                    <p class="overlay-note">白・黒は選択サイズの範囲を隠し、その中央へ画像を表示します。全面なら元映像全体を隠せます。</p>
+                  </section>
+                  <section class="edit-section watermark-panel" aria-labelledby="edit-watermark-heading">
+                    <div class="edit-section-heading">
+                      <div><h4 id="edit-watermark-heading">ウォーターマーク（任意）</h4><p>必ず最前面へ表示し、変更を動画へリアルタイム反映します。</p></div>
+                    </div>
+                    <div class="overlay-file-row">
+                      <input id="watermarkImagePath" aria-label="ウォーターマーク画像" type="text" readonly placeholder="ウォーターマーク画像を選択してください" />
+                      <button id="selectWatermarkImage" class="secondary" type="button">画像を選択</button>
+                      <button id="clearWatermarkImage" class="overlay-clear" type="button">解除</button>
+                    </div>
+
+                    <div class="watermark-options">
+                      <label>
+                        サイズ
+                        <select id="watermarkScale">
+                          <option value="small" selected>小（20%）</option>
+                          <option value="medium">中（35%）</option>
+                          <option value="large">大（50%）</option>
+                          <option value="full">全面（100%）</option>
+                        </select>
+                      </label>
+                      <label>
+                        基準位置
+                        <select id="watermarkPosition">
+                          <option value="top-left">左上</option>
+                          <option value="top-right">右上</option>
+                          <option value="center">中央</option>
+                          <option value="bottom-left">左下</option>
+                          <option value="bottom-right" selected>右下</option>
+                        </select>
+                      </label>
+                    </div>
+
+                    <div id="watermarkPositionControls" class="watermark-control-group" tabindex="0">
+                      <div class="watermark-control-heading"><strong>位置の微調整</strong><span>クリック後、矢印キーで1px移動</span></div>
+                      <label class="watermark-range-row" for="watermarkX"><span>X座標</span><input id="watermarkX" type="range" min="0" max="1920" step="1" value="1488" /><output id="watermarkXValue" for="watermarkX">1488px</output></label>
+                      <label class="watermark-range-row" for="watermarkY"><span>Y座標</span><input id="watermarkY" type="range" min="0" max="1080" step="1" value="837" /><output id="watermarkYValue" for="watermarkY">837px</output></label>
+                    </div>
+
+                    <div id="watermarkOpacityControls" class="watermark-control-group" tabindex="0">
+                      <div class="watermark-control-heading"><strong>透過</strong><span><kbd>1</kbd>で濃く・<kbd>3</kbd>で薄く</span></div>
+                      <label class="watermark-range-row" for="watermarkOpacity"><span>濃さ</span><input id="watermarkOpacity" type="range" min="0" max="100" step="1" value="50" /><output id="watermarkOpacityValue" for="watermarkOpacity">50%</output></label>
+                    </div>
+
+                    <div class="watermark-layout-heading"><strong>配置設定</strong><span>数字キーで各スライダーへ移動できます。</span></div>
+                    <div class="watermark-layout-grid">
+                      <label class="watermark-range-card" for="watermarkSpacing"><span>間隔 <kbd>4</kbd></span><input id="watermarkSpacing" type="range" min="0" max="400" step="1" value="48" /><output id="watermarkSpacingValue" for="watermarkSpacing">48px</output></label>
+                      <label class="watermark-range-card" for="watermarkAngle"><span>角度 <kbd>5</kbd></span><input id="watermarkAngle" type="range" min="-180" max="180" step="1" value="15" /><output id="watermarkAngleValue" for="watermarkAngle">15°</output></label>
+                      <label class="watermark-range-card" for="watermarkCount"><span>個数 <kbd>6</kbd></span><input id="watermarkCount" type="range" min="1" max="50" step="1" value="10" /><output id="watermarkCountValue" for="watermarkCount">10個</output></label>
+                    </div>
+                    <p id="watermarkSpacingGuide" class="overlay-note">元動画の横幅を解析し、間隔の初期値を自動設定します。</p>
+                  </section>
+                  <section class="edit-section" aria-labelledby="edit-audio-heading">
+                    <div class="edit-section-heading">
+                      <div><h4 id="edit-audio-heading">元の音声</h4><p>元動画の音量を0～100で調整します。100が元の音量です。</p></div>
+                    </div>
+                    <div class="audio-control">
+                      <input id="audioVolume" type="range" min="0" max="100" step="1" value="100" aria-label="元の音声音量" />
+                      <output id="audioVolumeValue" for="audioVolume">100</output>
+                    </div>
+                    <div class="audio-scale"><span>0（無音）</span><span>100（元の音量）</span></div>
+
+                    <div class="audio-subsection">
+                      <label class="audio-toggle" for="removeOriginalAudio">
+                        <input id="removeOriginalAudio" type="checkbox" />
+                        <span><strong>元の音声データを削除</strong><small>音量0ではなく、元音声トラック自体を出力から外します。</small></span>
+                      </label>
+                    </div>
+
+                    <div class="audio-subsection">
+                      <div class="audio-subheading">
+                        <strong>新しい音声を追加</strong>
+                        <small>動画の最初から再生します。元音声を残す場合はミックスされます。</small>
+                      </div>
+                      <div class="audio-file-row">
+                        <input id="addedAudioPath" aria-label="追加する音声" type="text" readonly placeholder="MP3、WAVなどを選択してください" />
+                        <button id="selectAddedAudio" class="secondary" type="button">音声を選択</button>
+                        <button id="clearAddedAudio" class="audio-clear" type="button">解除</button>
+                      </div>
+                      <label class="loop-toggle" for="loopAddedAudio">
+                        <input id="loopAddedAudio" type="checkbox" checked />
+                        <span>動画の最後まで音声をループする</span>
+                      </label>
+                      <p class="audio-note">ループOFFでは追加音声が終わった後も、動画は指定時間まで続きます。長い音声は動画終了位置でカットされます。</p>
+                    </div>
+                  </section>
+                  <details id="metadataPanel" class="metadata-panel">
+                    <summary>
+                      <span><strong>メタデータ管理</strong><small>確認項目と、編集・削除できる項目</small></span>
+                      <span class="metadata-summary-action">開く</span>
+                    </summary>
+                    <div class="metadata-panel-body">
+                      <section class="metadata-group" aria-labelledby="metadata-readonly-heading">
+                        <div class="metadata-group-heading">
+                          <h4 id="metadata-readonly-heading">確認項目</h4>
+                          <p>再エンコードや再生状態に影響するため、この画面では変更しません。</p>
+                        </div>
+                        <dl id="metadataReadonlyList" class="metadata-readonly-list"></dl>
+                        <details id="c2paDetailsPanel" class="c2pa-details-panel">
+                          <summary>
+                            <span><strong>生成元を示す証明情報</strong><small>C2PA / Content Credentials（確認専用）</small></span>
+                            <span id="c2paSummaryStatus" class="c2pa-summary-status" data-kind="pending">開いて検証</span>
+                          </summary>
+                          <div class="c2pa-details-body">
+                            <p class="metadata-c2pa-note">公式C2PA SDKを使い、この動画内のManifestをローカルで検証します。動画を外部へ送信しません。発行元の信頼性は信頼リストの有無により未確認になる場合があります。</p>
+                            <dl id="c2paDetailsList" class="metadata-readonly-list c2pa-details-list"></dl>
+                          </div>
+                        </details>
+                      </section>
+                      <section class="metadata-group" aria-labelledby="metadata-editable-heading">
+                        <div class="metadata-group-heading">
+                          <h4 id="metadata-editable-heading">編集・削除できる項目</h4>
+                          <p>変更値を保存します。空欄の項目は元動画から引き継ぎません。</p>
+                        </div>
+                        <div id="metadataEditableFields" class="metadata-editable-grid"></div>
+                        <p class="metadata-edit-note">一部の再生ソフトは独自タグを表示しません。EncoderなどはFFmpegが自動生成する場合があります。</p>
+                      </section>
+                    </div>
+                  </details>
+                </div>
+              </details>
+            </div>
           </div>
-          <button id="selectMusic" class="secondary" type="button">音楽選択</button>
-        </div>
 
-        <div class="file-row">
-          <div class="file-copy">
-            <label for="imagePath">画像ファイル</label>
-            <input id="imagePath" type="text" readonly placeholder="JPG、PNGなどを選択" />
+          <aside class="preview-column">
+            <section class="panel preview-panel" aria-labelledby="preview-heading">
+              <div class="preview-heading">
+                <h3 id="preview-heading">プレビュー</h3>
+                <div class="preview-facts">
+                  <span id="videoDuration" hidden></span>
+                  <span id="previewAspect" class="ratio-tag" hidden></span>
+                </div>
+              </div>
+              <div class="preview-screen">
+                <div id="videoStage" class="video-stage" data-aspect="16:9">
+                  <p id="previewPlaceholder" class="preview-placeholder">動画を開くとここに表示されます。</p>
+                  <video id="videoPreview" controls preload="metadata" playsinline hidden></video>
+                  <div id="watermarkPreviewLayer" class="watermark-preview-layer" aria-hidden="true"></div>
+                  <span id="watermarkLiveBadge" class="watermark-live-badge" hidden>ウォーターマーク・ライブ表示</span>
+                </div>
+              </div>
+              <div id="previewTools" class="preview-tools" hidden>
+                <p id="previewCaption" class="preview-caption" hidden></p>
+                <div class="preview-actions">
+                  <button id="previewTransform" class="secondary" type="button">設定をプレビュー</button>
+                  <span>開始位置から最大10秒</span>
+                </div>
+              </div>
+            </section>
+          </aside>
+        </section>
+
+        <section id="createWorkspace" class="workspace-grid create-workspace" aria-labelledby="create-heading" hidden>
+          <div class="workspace-controls">
+            <h2 id="create-heading" class="workspace-title">画像と音楽から動画を作成</h2>
+            <section class="panel control-panel" aria-labelledby="files-heading">
+              <h3 id="files-heading">素材</h3>
+            <div class="file-row">
+              <div class="file-copy">
+                <label for="musicPath">音楽ファイル</label>
+                <input id="musicPath" type="text" readonly placeholder="MP3、WAVなどを選択" />
+              </div>
+              <button id="selectMusic" class="secondary" type="button">音楽選択</button>
+            </div>
+
+            <div class="file-row">
+              <div class="file-copy">
+                <label for="imagePath">画像ファイル</label>
+                <input id="imagePath" type="text" readonly placeholder="JPG、PNGなどを選択" />
+              </div>
+              <button id="selectImage" class="secondary" type="button">画像選択</button>
+            </div>
+            </section>
           </div>
-          <button id="selectImage" class="secondary" type="button">画像選択</button>
-        </div>
+          <section class="panel control-panel create-output" aria-labelledby="output-heading">
+            <h3 id="output-heading">出力設定</h3>
+            <fieldset class="create-size-selector">
+              <legend>作成する動画のサイズ</legend>
+              <label class="create-size-option">
+                <input type="radio" name="createOutputSize" value="landscape" checked />
+                <strong>1920 × 1080</strong>
+                <small>横型・標準</small>
+              </label>
+              <label class="create-size-option">
+                <input type="radio" name="createOutputSize" value="portrait" />
+                <strong>1080 × 1920</strong>
+                <small>縦型・スマートフォン</small>
+              </label>
+              <label class="create-size-option">
+                <input type="radio" name="createOutputSize" value="image" />
+                <strong>画像サイズ</strong>
+                <small>選択画像と同じ大きさ</small>
+              </label>
+            </fieldset>
 
-        <fieldset class="create-size-selector">
-          <legend>作成する動画のサイズ</legend>
-          <label class="create-size-option">
-            <input type="radio" name="createOutputSize" value="landscape" checked />
-            <strong>1920 × 1080</strong>
-            <small>横型・標準</small>
-          </label>
-          <label class="create-size-option">
-            <input type="radio" name="createOutputSize" value="portrait" />
-            <strong>1080 × 1920</strong>
-            <small>縦型・スマートフォン</small>
-          </label>
-          <label class="create-size-option">
-            <input type="radio" name="createOutputSize" value="image" />
-            <strong>画像サイズ</strong>
-            <small>選択画像と同じ大きさ</small>
-          </label>
-        </fieldset>
+            <div class="file-row">
+              <div class="file-copy">
+                <label for="outputPath">保存先</label>
+                <input id="outputPath" type="text" readonly placeholder="MP4の保存先を選択" />
+              </div>
+              <button id="selectOutput" class="secondary" type="button">保存先選択</button>
+            </div>
+          </section>
+        </section>
+      </main>
 
-        <div class="file-row">
-          <div class="file-copy">
-            <label for="outputPath">保存先</label>
-            <input id="outputPath" type="text" readonly placeholder="MP4の保存先を選択" />
+      <footer class="status-bar">
+        <p id="statusMessage" class="status-message" role="status">動画や素材を選択してください。</p>
+        <div id="progressIndicator" class="progress-indicator" hidden>
+          <div class="progress-track" role="progressbar" aria-label="処理の進捗" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+            <div id="progressBar" class="progress-bar"></div>
           </div>
-          <button id="selectOutput" class="secondary" type="button">保存先選択</button>
-        </div>
-
-        <div class="import-divider"><span>または</span></div>
-        <div class="import-video-row">
-          <div>
-            <strong>既存動画をカット</strong>
-            <p>作成済みの動画を読み込み、プレビューしながら長さを調整できます。</p>
-          </div>
-          <button id="selectVideo" class="secondary import-button" type="button">動画をインポート</button>
-        </div>
-      </section>
-
-      <section class="card status-card" aria-live="polite">
-        <div class="status-heading">
-          <h2>作成状況</h2>
           <span id="progressText">0%</span>
         </div>
-        <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
-          <div id="progressBar" class="progress-bar"></div>
-        </div>
-        <p id="statusMessage" class="status-message">ファイルを選択してください。</p>
-      </section>
+        <span id="appVersion" class="app-version"></span>
+      </footer>
+    </div>
 
-      <button id="createVideo" class="primary" type="button" disabled>
-        <span class="button-icon" aria-hidden="true">▶</span>
-        動画作成
-      </button>
-
-      <section id="previewSection" class="card preview-card" aria-labelledby="preview-heading" hidden>
-        <div class="preview-heading">
-          <div>
-            <h2 id="preview-heading">動画プレビュー</h2>
-            <p id="previewFileName">作成した動画</p>
-          </div>
-          <span id="videoDuration" class="duration-badge">00:00</span>
-        </div>
-        <div id="videoStage" class="video-stage" data-aspect="16:9">
-          <video id="videoPreview" controls preload="metadata" playsinline></video>
-          <div id="watermarkPreviewLayer" class="watermark-preview-layer" aria-hidden="true"></div>
-          <span id="watermarkLiveBadge" class="watermark-live-badge" hidden>ウォーターマーク・ライブ表示</span>
-        </div>
-
-        <div class="trim-panel">
-          <div class="trim-title">
-            <div>
-              <h3>長さと比率を変更</h3>
-              <p>元動画を解析し、残したい長さと出力比率を指定します。</p>
-            </div>
-          </div>
-          <div class="source-analysis">
-            <span>元動画の解析結果</span>
-            <strong id="videoDimensions">―</strong>
-          </div>
-          <section class="edit-section" aria-labelledby="edit-ratio-heading">
-            <div class="edit-section-heading">
-              <span class="edit-number">1</span>
-              <div><h4 id="edit-ratio-heading">出力比率</h4><p>完成動画の縦横比を選びます。</p></div>
-            </div>
-          <fieldset class="ratio-selector">
-            <legend>比率を選択</legend>
-            <label class="ratio-option">
-              <input type="radio" name="outputAspect" value="16:9" checked />
-              <span class="ratio-frame landscape-frame" aria-hidden="true"></span>
-              <span><strong>16:9</strong><small>横型・1920 × 1080</small></span>
-            </label>
-            <label class="ratio-option">
-              <input type="radio" name="outputAspect" value="9:16" />
-              <span class="ratio-frame portrait-frame" aria-hidden="true"></span>
-              <span><strong>9:16</strong><small>縦型・1080 × 1920</small></span>
-            </label>
-          </fieldset>
-          </section>
-          <section class="edit-section" aria-labelledby="edit-content-heading">
-            <div class="edit-section-heading">
-              <span class="edit-number">2</span>
-              <div><h4 id="edit-content-heading">中身の画像表示</h4><p>全体を残すか、枠いっぱいに拡大します。</p></div>
-            </div>
-          <fieldset class="content-selector">
-            <legend>表示方法を選択</legend>
-            <label class="content-option">
-              <input type="radio" name="contentMode" value="contain" checked />
-              <span class="content-preview contain-preview" aria-hidden="true"><i></i></span>
-              <span><strong>全体を表示</strong><small>画像全体を残し、余白を追加</small></span>
-            </label>
-            <label class="content-option">
-              <input type="radio" name="contentMode" value="cover" />
-              <span class="content-preview cover-preview" aria-hidden="true"><i></i></span>
-              <span><strong>枠いっぱい</strong><small>中央を拡大し、はみ出す部分をカット</small></span>
-            </label>
-          </fieldset>
-          <p class="ratio-note">どちらも元画像の縦横比は崩しません。9:16で小さく見える場合は「枠いっぱい」を選択してください。</p>
-          </section>
-          <section class="edit-section overlay-panel" aria-labelledby="edit-overlay-heading">
-            <div class="overlay-heading">
-              <span class="edit-number">3</span>
-              <div>
-                <h4 id="edit-overlay-heading">画像を重ねる（任意）</h4>
-                <small>プレビュー後から追加して、もう一度確認できます。</small>
-              </div>
-            </div>
-            <div class="overlay-file-row">
-              <input id="overlayImagePath" type="text" readonly placeholder="重ねる画像を選択してください" />
-              <button id="selectOverlayImage" class="secondary" type="button">画像を選択</button>
-              <button id="clearOverlayImage" class="overlay-clear" type="button">解除</button>
-            </div>
-            <div class="overlay-options">
-              <label>
-                サイズ
-                <select id="overlayScale">
-                  <option value="small">小（20%）</option>
-                  <option value="medium" selected>中（35%）</option>
-                  <option value="large">大（50%）</option>
-                  <option value="full">全面（100%）</option>
-                </select>
-              </label>
-              <label>
-                位置
-                <select id="overlayPosition">
-                  <option value="top-left">左上</option>
-                  <option value="top-right">右上</option>
-                  <option value="center">中央</option>
-                  <option value="bottom-left">左下</option>
-                  <option value="bottom-right" selected>右下</option>
-                </select>
-              </label>
-              <label>
-                元動画の隠し方
-                <select id="overlayBackground">
-                  <option value="original" selected>元動画を残す</option>
-                  <option value="white">白で隠す</option>
-                  <option value="black">黒で隠す</option>
-                </select>
-              </label>
-            </div>
-            <p class="overlay-note">白・黒は選択サイズの範囲を隠し、その中央へ画像を表示します。全面なら元映像全体を隠せます。</p>
-          </section>
-          <section class="edit-section watermark-panel" aria-labelledby="edit-watermark-heading">
-            <div class="edit-section-heading">
-              <span class="edit-number">4</span>
-              <div><h4 id="edit-watermark-heading">ウォーターマーク（任意）</h4><p>必ず最前面へ表示し、変更を動画へリアルタイム反映します。</p></div>
-            </div>
-            <div class="overlay-file-row">
-              <input id="watermarkImagePath" type="text" readonly placeholder="ウォーターマーク画像を選択してください" />
-              <button id="selectWatermarkImage" class="secondary" type="button">画像を選択</button>
-              <button id="clearWatermarkImage" class="overlay-clear" type="button">解除</button>
-            </div>
-
-            <div class="watermark-options">
-              <label>
-                サイズ
-                <select id="watermarkScale">
-                  <option value="small" selected>小（20%）</option>
-                  <option value="medium">中（35%）</option>
-                  <option value="large">大（50%）</option>
-                  <option value="full">全面（100%）</option>
-                </select>
-              </label>
-              <label>
-                基準位置
-                <select id="watermarkPosition">
-                  <option value="top-left">左上</option>
-                  <option value="top-right">右上</option>
-                  <option value="center">中央</option>
-                  <option value="bottom-left">左下</option>
-                  <option value="bottom-right" selected>右下</option>
-                </select>
-              </label>
-            </div>
-
-            <div id="watermarkPositionControls" class="watermark-control-group" tabindex="0">
-              <div class="watermark-control-heading"><strong>位置の微調整</strong><span>クリック後、矢印キーで1px移動</span></div>
-              <label class="watermark-range-row" for="watermarkX"><span>X座標</span><input id="watermarkX" type="range" min="0" max="1920" step="1" value="1488" /><output id="watermarkXValue" for="watermarkX">1488px</output></label>
-              <label class="watermark-range-row" for="watermarkY"><span>Y座標</span><input id="watermarkY" type="range" min="0" max="1080" step="1" value="837" /><output id="watermarkYValue" for="watermarkY">837px</output></label>
-            </div>
-
-            <div id="watermarkOpacityControls" class="watermark-control-group" tabindex="0">
-              <div class="watermark-control-heading"><strong>透過</strong><span><kbd>1</kbd>で濃く・<kbd>3</kbd>で薄く</span></div>
-              <label class="watermark-range-row" for="watermarkOpacity"><span>濃さ</span><input id="watermarkOpacity" type="range" min="0" max="100" step="1" value="50" /><output id="watermarkOpacityValue" for="watermarkOpacity">50%</output></label>
-            </div>
-
-            <div class="watermark-layout-heading"><strong>配置設定</strong><span>数字キーで各スライダーへ移動できます。</span></div>
-            <div class="watermark-layout-grid">
-              <label class="watermark-range-card" for="watermarkSpacing"><span>間隔 <kbd>4</kbd></span><input id="watermarkSpacing" type="range" min="0" max="400" step="1" value="48" /><output id="watermarkSpacingValue" for="watermarkSpacing">48px</output></label>
-              <label class="watermark-range-card" for="watermarkAngle"><span>角度 <kbd>5</kbd></span><input id="watermarkAngle" type="range" min="-180" max="180" step="1" value="15" /><output id="watermarkAngleValue" for="watermarkAngle">15°</output></label>
-              <label class="watermark-range-card" for="watermarkCount"><span>個数 <kbd>6</kbd></span><input id="watermarkCount" type="range" min="1" max="50" step="1" value="10" /><output id="watermarkCountValue" for="watermarkCount">10個</output></label>
-            </div>
-            <p id="watermarkSpacingGuide" class="overlay-note">元動画の横幅を解析し、間隔の初期値を自動設定します。</p>
-          </section>
-          <section class="edit-section" aria-labelledby="edit-trim-heading">
-            <div class="edit-section-heading">
-              <span class="edit-number">5</span>
-              <div><h4 id="edit-trim-heading">カット</h4><p>残す範囲の開始時間と終了時間を指定します。</p></div>
-            </div>
-          <div class="trim-inputs">
-            <div class="time-field">
-              <label for="trimStart">開始（秒）</label>
-              <input id="trimStart" type="number" min="0" step="0.1" value="0" />
-              <button id="setTrimStart" class="text-button" type="button">現在位置を設定</button>
-            </div>
-            <div class="time-field">
-              <label for="trimEnd">終了（秒）</label>
-              <input id="trimEnd" type="number" min="0.1" step="0.1" value="0" />
-              <button id="setTrimEnd" class="text-button" type="button">現在位置を設定</button>
-            </div>
-          </div>
-          <div class="trim-summary">
-            <span>カット後の長さ</span>
-            <strong id="trimmedDuration">0.0秒</strong>
-          </div>
-          </section>
-          <section class="edit-section" aria-labelledby="edit-audio-heading">
-            <div class="edit-section-heading">
-              <span class="edit-number">6</span>
-              <div><h4 id="edit-audio-heading">元の音声</h4><p>元動画の音量を0～100で調整します。100が元の音量です。</p></div>
-            </div>
-            <div class="audio-control">
-              <input id="audioVolume" type="range" min="0" max="100" step="1" value="100" aria-label="元の音声音量" />
-              <output id="audioVolumeValue" for="audioVolume">100</output>
-            </div>
-            <div class="audio-scale"><span>0（無音）</span><span>100（元の音量）</span></div>
-
-            <div class="audio-subsection">
-              <label class="audio-toggle" for="removeOriginalAudio">
-                <input id="removeOriginalAudio" type="checkbox" />
-                <span><strong>元の音声データを削除</strong><small>音量0ではなく、元音声トラック自体を出力から外します。</small></span>
-              </label>
-            </div>
-
-            <div class="audio-subsection">
-              <div class="audio-subheading">
-                <strong>新しい音声を追加</strong>
-                <small>動画の最初から再生します。元音声を残す場合はミックスされます。</small>
-              </div>
-              <div class="audio-file-row">
-                <input id="addedAudioPath" type="text" readonly placeholder="MP3、WAVなどを選択してください" />
-                <button id="selectAddedAudio" class="secondary" type="button">音声を選択</button>
-                <button id="clearAddedAudio" class="audio-clear" type="button">解除</button>
-              </div>
-              <label class="loop-toggle" for="loopAddedAudio">
-                <input id="loopAddedAudio" type="checkbox" checked />
-                <span>動画の最後まで音声をループする</span>
-              </label>
-              <p class="audio-note">ループOFFでは追加音声が終わった後も、動画は指定時間まで続きます。長い音声は動画終了位置でカットされます。</p>
-            </div>
-          </section>
-          <details id="metadataPanel" class="metadata-panel">
-            <summary>
-              <span><strong>メタデータ管理</strong><small>確認項目と、編集・削除できる項目</small></span>
-              <span class="metadata-summary-action">開く</span>
-            </summary>
-            <div class="metadata-panel-body">
-              <section class="metadata-group" aria-labelledby="metadata-readonly-heading">
-                <div class="metadata-group-heading">
-                  <h4 id="metadata-readonly-heading">① 確認項目</h4>
-                  <p>再エンコードや再生状態に影響するため、この画面では変更しません。</p>
-                </div>
-                <dl id="metadataReadonlyList" class="metadata-readonly-list"></dl>
-                <details id="c2paDetailsPanel" class="c2pa-details-panel">
-                  <summary>
-                    <span><strong>生成元を示す証明情報</strong><small>C2PA / Content Credentials（確認専用）</small></span>
-                    <span id="c2paSummaryStatus" class="c2pa-summary-status" data-kind="pending">開いて検証</span>
-                  </summary>
-                  <div class="c2pa-details-body">
-                    <p class="metadata-c2pa-note">公式C2PA SDKを使い、この動画内のManifestをローカルで検証します。動画を外部へ送信しません。発行元の信頼性は信頼リストの有無により未確認になる場合があります。</p>
-                    <dl id="c2paDetailsList" class="metadata-readonly-list c2pa-details-list"></dl>
-                  </div>
-                </details>
-              </section>
-              <section class="metadata-group" aria-labelledby="metadata-editable-heading">
-                <div class="metadata-group-heading">
-                  <h4 id="metadata-editable-heading">② 編集・削除できる項目</h4>
-                  <p>変更値を保存します。空欄の項目は元動画から引き継ぎません。</p>
-                </div>
-                <div id="metadataEditableFields" class="metadata-editable-grid"></div>
-                <p class="metadata-edit-note">一部の再生ソフトは独自タグを表示しません。EncoderなどはFFmpegが自動生成する場合があります。</p>
-              </section>
-            </div>
-          </details>
-          <div class="transform-actions">
-            <button id="previewTransform" class="preview-action" type="button">
-              <span aria-hidden="true">▶</span>
-              設定をプレビュー
-            </button>
-            <button id="trimAndSave" class="primary trim-action" type="button">
-              <span class="download-icon" aria-hidden="true">↓</span>
-              ダウンロード
-            </button>
-          </div>
-          <p class="preview-note">開始位置から最大10秒を高速変換します。確認用なので保存先の選択は不要です。</p>
-        </div>
-      </section>
-
-      <footer><span id="appVersion">QuickVideoMaker</span></footer>
-    </main>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

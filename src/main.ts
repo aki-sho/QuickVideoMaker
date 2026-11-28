@@ -35,7 +35,10 @@ type ContentMode = "contain" | "cover";
 type OverlayScale = "small" | "medium" | "large" | "full";
 type OverlayPosition = "top-left" | "top-right" | "center" | "bottom-left" | "bottom-right";
 type OverlayBackground = "original" | "white" | "black";
+type WorkspaceMode = "edit" | "create";
+type Theme = "blue-yellow" | "white";
 
+const themeStorageKey = "quick-video-maker.theme";
 const paths: Paths = { music: "", image: "", output: "" };
 let isProcessing = false;
 let currentVideo: VideoResult | null = null;
@@ -50,16 +53,26 @@ let c2paInspectedPath = "";
 let c2paInspectingPath = "";
 let c2paInspectionToken = 0;
 
+const themeToggle = document.querySelector<HTMLButtonElement>("#themeToggle")!;
+const workspaceButtons = document.querySelectorAll<HTMLButtonElement>("[data-workspace-mode]");
+const editWorkspace = document.querySelector<HTMLElement>("#editWorkspace")!;
+const createWorkspace = document.querySelector<HTMLElement>("#createWorkspace")!;
+const advancedPanel = document.querySelector<HTMLDetailsElement>(".advanced-panel")!;
 const musicInput = document.querySelector<HTMLInputElement>("#musicPath")!;
 const imageInput = document.querySelector<HTMLInputElement>("#imagePath")!;
 const outputInput = document.querySelector<HTMLInputElement>("#outputPath")!;
 const createButton = document.querySelector<HTMLButtonElement>("#createVideo")!;
+const progressIndicator = document.querySelector<HTMLElement>("#progressIndicator")!;
 const progressBar = document.querySelector<HTMLDivElement>("#progressBar")!;
 const progressTrack = document.querySelector<HTMLDivElement>(".progress-track")!;
 const progressText = document.querySelector<HTMLSpanElement>("#progressText")!;
 const statusMessage = document.querySelector<HTMLParagraphElement>("#statusMessage")!;
 const previewSection = document.querySelector<HTMLElement>("#previewSection")!;
 const previewVideo = document.querySelector<HTMLVideoElement>("#videoPreview")!;
+const previewPlaceholder = document.querySelector<HTMLElement>("#previewPlaceholder")!;
+const previewTools = document.querySelector<HTMLElement>("#previewTools")!;
+const previewCaption = document.querySelector<HTMLElement>("#previewCaption")!;
+const previewAspect = document.querySelector<HTMLElement>("#previewAspect")!;
 const videoStage = document.querySelector<HTMLElement>("#videoStage")!;
 const watermarkPreviewLayer = document.querySelector<HTMLDivElement>("#watermarkPreviewLayer")!;
 const watermarkLiveBadge = document.querySelector<HTMLElement>("#watermarkLiveBadge")!;
@@ -68,6 +81,9 @@ const videoDuration = document.querySelector<HTMLSpanElement>("#videoDuration")!
 const videoDimensions = document.querySelector<HTMLElement>("#videoDimensions")!;
 const trimStart = document.querySelector<HTMLInputElement>("#trimStart")!;
 const trimEnd = document.querySelector<HTMLInputElement>("#trimEnd")!;
+const trimTrack = document.querySelector<HTMLElement>("#trimTrack")!;
+const trimStartRange = document.querySelector<HTMLInputElement>("#trimStartRange")!;
+const trimEndRange = document.querySelector<HTMLInputElement>("#trimEndRange")!;
 const trimmedDuration = document.querySelector<HTMLElement>("#trimmedDuration")!;
 const trimButton = document.querySelector<HTMLButtonElement>("#trimAndSave")!;
 const previewTransformButton = document.querySelector<HTMLButtonElement>("#previewTransform")!;
@@ -116,11 +132,38 @@ const metadataEditor = new MetadataEditor(
   c2paSummaryStatus,
 );
 
+function readTheme(): Theme {
+  try {
+    return localStorage.getItem(themeStorageKey) === "white" ? "white" : "blue-yellow";
+  } catch {
+    return "blue-yellow";
+  }
+}
+
+function applyTheme(theme: Theme) {
+  document.documentElement.dataset.theme = theme;
+  themeToggle.setAttribute("aria-pressed", String(theme === "white"));
+}
+
+function setWorkspaceMode(mode: WorkspaceMode) {
+  const editing = mode === "edit";
+  editWorkspace.hidden = !editing;
+  createWorkspace.hidden = editing;
+  trimButton.hidden = !editing;
+  createButton.hidden = editing;
+  for (const button of workspaceButtons) {
+    button.setAttribute("aria-pressed", String(button.dataset.workspaceMode === mode));
+  }
+  if (!editing) previewVideo.pause();
+  window.scrollTo({ top: 0 });
+}
+
 function setProgress(percent: number, message: string, kind: "normal" | "success" | "error" = "normal") {
   const bounded = Math.max(0, Math.min(100, Math.round(percent)));
   progressBar.style.width = `${bounded}%`;
   progressText.textContent = `${bounded}%`;
   progressTrack.setAttribute("aria-valuenow", String(bounded));
+  progressIndicator.hidden = bounded === 0 || bounded === 100;
   statusMessage.textContent = message;
   statusMessage.dataset.kind = kind;
 }
@@ -133,8 +176,9 @@ function syncForm() {
   watermarkImageInput.value = watermarkImagePath;
   addedAudioInput.value = addedAudioPath;
   createButton.disabled = isProcessing || !paths.music || !paths.image || !paths.output;
-  trimButton.disabled = isProcessing || !currentVideo || !isTrimRangeValid();
-  previewTransformButton.disabled = isProcessing || !currentVideo || !isTrimRangeValid();
+  const canTrim = !isProcessing && isTrimRangeValid();
+  trimButton.disabled = !canTrim;
+  previewTransformButton.disabled = !canTrim;
   clearOverlayImageButton.disabled = isProcessing || !overlayImagePath;
   overlayScale.disabled = isProcessing || !overlayImagePath;
   overlayPosition.disabled = isProcessing || !overlayImagePath;
@@ -149,11 +193,12 @@ function syncForm() {
   loopAddedAudio.disabled = isProcessing || !addedAudioPath;
   metadataEditor.setDisabled(isProcessing);
 
-  for (const button of document.querySelectorAll<HTMLButtonElement>("button.secondary, button.text-button")) {
+  for (const button of document.querySelectorAll<HTMLButtonElement>("button.secondary, button.text-button, [data-workspace-mode]")) {
     button.disabled = isProcessing;
   }
-  trimStart.disabled = isProcessing;
-  trimEnd.disabled = isProcessing;
+  for (const input of [trimStart, trimEnd, trimStartRange, trimEndRange]) {
+    input.disabled = isProcessing;
+  }
   for (const input of document.querySelectorAll<HTMLInputElement>('input[name="createOutputSize"], input[name="outputAspect"], input[name="contentMode"]')) {
     input.disabled = isProcessing;
   }
@@ -171,23 +216,47 @@ function formatTime(seconds: number) {
 
 function isTrimRangeValid() {
   if (!currentVideo) return false;
-  const start = Number(trimStart.value);
-  const end = Number(trimEnd.value);
+  const start = trimStart.valueAsNumber;
+  const end = trimEnd.valueAsNumber;
   return Number.isFinite(start) && Number.isFinite(end) && start >= 0 && end > start && end <= currentVideo.durationSeconds + 0.05;
 }
 
 function updateTrimSummary() {
-  const start = Number(trimStart.value);
-  const end = Number(trimEnd.value);
-  const duration = Number.isFinite(start) && Number.isFinite(end) ? Math.max(0, end - start) : 0;
-  trimmedDuration.textContent = `${duration.toFixed(1)}秒`;
+  const start = trimStart.valueAsNumber;
+  const end = trimEnd.valueAsNumber;
+  const duration = currentVideo?.durationSeconds ?? 0;
+  const length = Number.isFinite(start) && Number.isFinite(end) ? Math.max(0, end - start) : 0;
+  trimmedDuration.textContent = `${length.toFixed(1)}秒`;
+  if (duration > 0) {
+    const startPosition = Number.isFinite(start) ? Math.max(0, Math.min(start, duration)) : 0;
+    const endPosition = Number.isFinite(end) ? Math.max(0, Math.min(end, duration)) : duration;
+    trimStartRange.value = String(startPosition);
+    trimEndRange.value = String(endPosition);
+    trimTrack.style.setProperty("--trim-start", `${startPosition / duration * 100}%`);
+    trimTrack.style.setProperty("--trim-end", `${Math.max(startPosition, endPosition) / duration * 100}%`);
+  }
   markTransformPreviewOutdated();
   syncForm();
 }
 
+function setTrimBoundary(input: HTMLInputElement, time: number) {
+  if (!currentVideo || !Number.isFinite(time)) return;
+  const duration = currentVideo.durationSeconds;
+  const ending = input === trimEnd;
+  const opposite = ending ? trimStart.valueAsNumber : trimEnd.valueAsNumber;
+  const boundary = Number.isFinite(opposite) ? Math.max(0, Math.min(opposite, duration)) : ending ? 0 : duration;
+  const gap = Math.min(0.1, duration / 10);
+  const min = ending ? Math.min(duration, boundary + gap) : 0;
+  const max = ending ? duration : Math.max(0, boundary - gap);
+  const rounded = time >= duration ? duration : Number(time.toFixed(duration < 0.1 ? 6 : 3));
+  const clamped = Math.max(min, Math.min(max, rounded));
+  input.value = String(clamped === duration ? duration : Number(clamped.toFixed(duration < 0.1 ? 6 : 3)));
+  updateTrimSummary();
+}
+
 function markTransformPreviewOutdated() {
   if (isShowingTransformPreview) {
-    previewFileName.textContent = "変換プレビュー（設定が変更されました）";
+    previewCaption.textContent = "設定を変更しました。プレビューを更新できます。";
   }
 }
 
@@ -300,7 +369,9 @@ function updateWatermarkOutputs() {
 }
 
 function updateVideoStage() {
-  videoStage.dataset.aspect = selectedAspectRatio();
+  const ratio = selectedAspectRatio();
+  videoStage.dataset.aspect = ratio;
+  previewAspect.textContent = ratio;
   previewVideo.style.objectFit = selectedContentMode();
   updateWatermarkBounds();
 }
@@ -419,28 +490,38 @@ function showPreview(result: VideoResult) {
   isShowingTransformPreview = false;
   displayedPreviewOffset = 0;
   previewSection.hidden = false;
-  previewFileName.textContent = result.outputPath;
+  previewVideo.hidden = false;
+  previewPlaceholder.hidden = true;
+  previewTools.hidden = false;
+  previewCaption.hidden = true;
+  previewFileName.textContent = result.outputPath.split(/[\\/]/).pop() || result.outputPath;
+  previewFileName.title = result.outputPath;
   videoDuration.textContent = formatTime(result.durationSeconds);
+  videoDuration.hidden = false;
+  previewAspect.hidden = false;
   videoDimensions.textContent = `${result.width} × ${result.height}（${analyzedRatio(result)}）`;
+  videoDimensions.hidden = false;
   metadataEditor.populate(result.metadata, result.outputPath, currentAppVersion);
   const recommendedRatio: OutputAspectRatio = result.height > result.width ? "9:16" : "16:9";
   const ratioInput = document.querySelector<HTMLInputElement>(`input[name="outputAspect"][value="${recommendedRatio}"]`);
   if (ratioInput) ratioInput.checked = true;
   resetWatermarkSettings(result);
   trimStart.value = "0";
-  trimStart.max = result.durationSeconds.toFixed(3);
-  trimEnd.value = result.durationSeconds.toFixed(1);
-  trimEnd.max = result.durationSeconds.toFixed(3);
+  trimEnd.value = String(result.durationSeconds);
+  for (const input of [trimStart, trimEnd, trimStartRange, trimEndRange]) {
+    input.max = String(result.durationSeconds);
+  }
   previewVideo.src = `${convertFileSrc("preview", "qvm")}?v=${Date.now()}`;
   previewVideo.load();
   updateTrimSummary();
-  previewSection.scrollIntoView({ behavior: "smooth", block: "start" });
+  setWorkspaceMode("edit");
 }
 
 function showTransformPreview(result: VideoResult) {
   isShowingTransformPreview = true;
   displayedPreviewOffset = Number(trimStart.value);
-  previewFileName.textContent = "変換プレビュー（未保存・最大10秒）";
+  previewCaption.textContent = "変換プレビュー（未保存）";
+  previewCaption.hidden = false;
   videoDuration.textContent = formatTime(result.durationSeconds);
   previewVideo.src = `${convertFileSrc("preview", "qvm")}?v=${Date.now()}`;
   previewVideo.load();
@@ -471,6 +552,21 @@ async function choose(kind: "music" | "image" | "output") {
 document.querySelector("#selectMusic")!.addEventListener("click", () => choose("music"));
 document.querySelector("#selectImage")!.addEventListener("click", () => choose("image"));
 document.querySelector("#selectOutput")!.addEventListener("click", () => choose("output"));
+
+applyTheme(readTheme());
+themeToggle.addEventListener("click", () => {
+  const theme = document.documentElement.dataset.theme === "white" ? "blue-yellow" : "white";
+  applyTheme(theme);
+  try {
+    localStorage.setItem(themeStorageKey, theme);
+  } catch {
+    // The current window can still switch themes when storage is unavailable.
+  }
+});
+
+for (const button of workspaceButtons) {
+  button.addEventListener("click", () => setWorkspaceMode(button.dataset.workspaceMode === "create" ? "create" : "edit"));
+}
 
 document.querySelector("#selectVideo")!.addEventListener("click", async () => {
   try {
@@ -517,6 +613,8 @@ createButton.addEventListener("click", async () => {
 
 trimStart.addEventListener("input", updateTrimSummary);
 trimEnd.addEventListener("input", updateTrimSummary);
+trimStartRange.addEventListener("input", () => setTrimBoundary(trimStart, trimStartRange.valueAsNumber));
+trimEndRange.addEventListener("input", () => setTrimBoundary(trimEnd, trimEndRange.valueAsNumber));
 for (const input of document.querySelectorAll<HTMLInputElement>('input[name="outputAspect"]')) {
   input.addEventListener("change", () => {
     markTransformPreviewOutdated();
@@ -579,8 +677,9 @@ watermarkOpacityControls.addEventListener("keydown", (event) => {
 });
 
 document.addEventListener("keydown", (event) => {
-  if (!watermarkImagePath || event.ctrlKey || event.altKey || event.metaKey) return;
+  if (!watermarkImagePath || editWorkspace.hidden || isProcessing || event.ctrlKey || event.altKey || event.metaKey) return;
   const active = document.activeElement;
+  if (active instanceof HTMLTextAreaElement) return;
   if (active instanceof HTMLInputElement && ["text", "number"].includes(active.type)) return;
   const shortcuts: Record<string, HTMLInputElement> = {
     "4": watermarkSpacing,
@@ -590,6 +689,7 @@ document.addEventListener("keydown", (event) => {
   const target = shortcuts[event.key];
   if (!target) return;
   event.preventDefault();
+  advancedPanel.open = true;
   target.focus();
 });
 
@@ -665,17 +765,11 @@ clearWatermarkImageButton.addEventListener("click", () => {
 });
 
 document.querySelector("#setTrimStart")!.addEventListener("click", () => {
-  const sourceTime = displayedPreviewOffset + previewVideo.currentTime;
-  trimStart.value = Math.min(sourceTime, Number(trimEnd.value) - 0.1).toFixed(1);
-  updateTrimSummary();
+  setTrimBoundary(trimStart, displayedPreviewOffset + previewVideo.currentTime);
 });
 
 document.querySelector("#setTrimEnd")!.addEventListener("click", () => {
-  const duration = currentVideo?.durationSeconds ?? previewVideo.duration;
-  const sourceTime = displayedPreviewOffset + previewVideo.currentTime;
-  trimEnd.value = Math.max(sourceTime, Number(trimStart.value) + 0.1).toFixed(1);
-  if (Number(trimEnd.value) > duration) trimEnd.value = duration.toFixed(1);
-  updateTrimSummary();
+  setTrimBoundary(trimEnd, displayedPreviewOffset + previewVideo.currentTime);
 });
 
 previewVideo.addEventListener("loadedmetadata", () => {
@@ -712,7 +806,7 @@ previewTransformButton.addEventListener("click", async () => {
       },
     });
     showTransformPreview(result);
-    setProgress(100, "保存前プレビューを作成しました。内容を確認してからダウンロードできます。", "success");
+    setProgress(100, "保存前プレビューを作成しました。内容を確認してから右上の「MP4で保存」を押してください。", "success");
   } catch (error) {
     setProgress(0, `プレビューを作成できませんでした: ${String(error)}`, "error");
   } finally {
@@ -775,7 +869,7 @@ async function initialize() {
   try {
     const version = await getVersion();
     currentAppVersion = version;
-    document.querySelector("#appVersion")!.textContent = `QuickVideoMaker v${version}`;
+    document.querySelector("#appVersion")!.textContent = `v${version}`;
   } catch {
     document.querySelector("#appVersion")!.textContent = "QuickVideoMaker";
   }

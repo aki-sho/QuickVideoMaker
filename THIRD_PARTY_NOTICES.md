@@ -32,6 +32,6 @@ Tauri、tauri-plugin-single-instance、c2pa、rfd、serde、regex、sha2、same-
 
 ## FFmpeg source and build information
 
-https://github.com/aki-sho/QuickVideoMaker/releases/download/v1.7.1/FFmpeg-9.0.2-source-and-build-info.zip
+https://github.com/aki-sho/QuickVideoMaker/releases/download/v1.8.0/FFmpeg-9.0.2-source-and-build-info.zip
 
 The archive contains the provider-identified FFmpeg source commit 946fcce07b, build configuration, binary hashes, and license text. See third-party/ffmpeg-source.json for checksums and provenance.

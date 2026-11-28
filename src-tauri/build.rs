@@ -1,6 +1,7 @@
 fn main() {
     use sha2::{Digest, Sha256};
     use std::io::Read;
+    println!("cargo:rerun-if-changed=icons/icon.ico");
     println!("cargo:rerun-if-changed=../package.json");
     println!("cargo:rerun-if-changed=../scripts/ffmpeg-release.json");
     println!("cargo:rerun-if-changed=../.tools/ffmpeg/ffmpeg.exe");

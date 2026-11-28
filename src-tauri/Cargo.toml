@@ -1,6 +1,6 @@
 [package]
 name = "quick-video-maker"
-version = "1.7.1"
+version = "1.8.0"
 description = "QuickVideoMaker desktop application"
 authors = ["QuickVideoMaker contributors"]
 edition = "2021"
